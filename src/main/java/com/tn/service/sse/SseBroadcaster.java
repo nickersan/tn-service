@@ -137,7 +137,21 @@ public class SseBroadcaster implements SmartLifecycle
     send(SseEmitter.event().name(eventName).data(data, MediaType.APPLICATION_JSON));
   }
 
+  /** Never throws: a scheduled task that throws is never run again. */
   private void heartbeat()
+  {
+    try
+    {
+      dropStuck();
+      send(SseEmitter.event().comment(HEARTBEAT_COMMENT));
+    }
+    catch (RuntimeException e)
+    {
+      log.warn("Event stream heartbeat failed", e);
+    }
+  }
+
+  private void dropStuck()
   {
     long now = System.nanoTime();
     for (Subscriber subscriber : subscribers)
@@ -148,8 +162,6 @@ public class SseBroadcaster implements SmartLifecycle
         subscriber.close();
       }
     }
-
-    send(SseEmitter.event().comment(HEARTBEAT_COMMENT));
   }
 
   /** Builds the event once - a builder is not to be built twice, nor shared between threads - and queues it for every stream. */
